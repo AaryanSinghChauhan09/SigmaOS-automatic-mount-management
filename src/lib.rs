@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: Apache-2.0
+// SPDX-License-Identifier: GPL-3.0-or-later
 //! SigmaOS-automatic-mount-management: automatic mount management component model.
 //!
 //! Real implementation: mounts, events, validation, deterministic storage.
