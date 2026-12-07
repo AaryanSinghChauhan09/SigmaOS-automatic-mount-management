@@ -1,75 +1,38 @@
-//! SigmaOS-automatic-mount-management — CLI over the persistent mount store.
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! sigmaos-mountd — manage block-device mounts via udisks2/lsblk.
 //!
-//! Commands:
-//!   mount add <id> <name> [kind] [detail]
-//!   mount list
-//!   event add <id> <subject> [detail] [timestamp]
-//!   event list
-//!   stats
-//!
-//! Store location: `--store PATH`, `$SIGMAOS_AUTOMATIC_MOUNT_MANAGEMENT_STORE`, else
-//! `$XDG_STATE_HOME/sigmaos/automatic-mount-management.db`.
+//! usage: sigmaos-mountd <command>
+//!   devices                 all block devices
+//!   mountable               unmounted filesystems
+//!   mounted                 mounted devices
+//!   mount <dev>             mount via udisksctl
+//!   unmount <dev|mountpoint>
+//!   usage <mountpoint>      space usage
+//!   info <dev>              udisksctl info
+//!   smart-update <dev>      refresh SMART data
 
-use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::{SystemTime, UNIX_EPOCH};
 
-use automatic_mount_management::{AutomaticMountManagement, Event, Mount};
+use automatic_mount_management::MountManager;
 
 fn fail(msg: impl std::fmt::Display) -> ExitCode {
-    eprintln!("sigmaos-automatic-mount-management: {msg}");
+    eprintln!("sigmaos-mountd: {msg}");
     ExitCode::FAILURE
 }
 
 fn usage() -> ! {
     eprintln!(
-        "usage: sigmaos-automatic-mount-management [--store PATH] <command>\n\
+        "usage: sigmaos-mountd <command>\n\
          \n\
          commands:\n\
-         \x20 mount add <id> <name> [kind] [detail]\n\
-         \x20 mount list\n\
-         \x20 event add <id> <subject> [detail] [timestamp]\n\
-         \x20 event list\n\
-         \x20 stats"
+         \x20 devices | mountable | mounted\n\
+         \x20 mount <dev>\n\
+         \x20 unmount <dev|mountpoint>\n\
+         \x20 usage <mountpoint>\n\
+         \x20 info <dev>\n\
+         \x20 smart-update <dev>"
     );
     std::process::exit(2);
-}
-
-fn store_path(args: &[String]) -> Result<(PathBuf, Vec<String>), ExitCode> {
-    let mut path = std::env::var("SIGMAOS_AUTOMATIC_MOUNT_MANAGEMENT_STORE")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| {
-            std::env::var("XDG_STATE_HOME")
-                .ok()
-                .map(|d| PathBuf::from(d).join("sigmaos/automatic-mount-management.db"))
-        })
-        .or_else(|| {
-            std::env::var("HOME").ok().map(|h| {
-                PathBuf::from(h).join(".local/state/sigmaos/automatic-mount-management.db")
-            })
-        })
-        .unwrap_or_else(|| PathBuf::from("automatic-mount-management.db"));
-    let mut rest = Vec::new();
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--store" {
-            match it.next() {
-                Some(p) => path = PathBuf::from(p),
-                None => return Err(fail("--store requires a path")),
-            }
-        } else {
-            rest.push(a.clone());
-        }
-    }
-    Ok((path, rest))
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0)
 }
 
 fn main() -> ExitCode {
@@ -77,88 +40,85 @@ fn main() -> ExitCode {
     if args.iter().any(|a| a == "--help" || a == "-h") {
         usage();
     }
-    let (path, rest) = match store_path(&args) {
-        Ok(v) => v,
-        Err(code) => return code,
+    let mgr = MountManager::new();
+    let Some(cmd) = args.first().map(String::as_str) else {
+        usage()
     };
-    let mut store = match AutomaticMountManagement::load_from(&path) {
-        Ok(s) => s,
-        Err(e) => return fail(format!("cannot load {}: {e}", path.display())),
-    };
-    let (cmd, rest) = match rest.split_first() {
-        Some((c, sub)) => (c.as_str(), sub),
-        None => usage(),
-    };
+    let rest = &args[1..];
 
-    let mut dirty = false;
     match cmd {
-        "mount" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, name) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(n)) => (i.clone(), n.clone()),
-                    _ => usage(),
-                };
-                let kind = rest.get(3).cloned().unwrap_or_else(|| "default".into());
-                let detail = rest.get(4).cloned().unwrap_or_default();
-                match store.add_mount(Mount {
-                    id,
-                    name,
-                    kind,
-                    detail,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
+        "devices" | "mountable" | "mounted" => {
+            let res = match cmd {
+                "devices" => mgr.devices(),
+                "mountable" => mgr.mountable(),
+                _ => mgr.mounted_removable(),
+            };
+            match res {
+                Ok(devs) => {
+                    for d in &devs {
+                        println!(
+                            "{}\t{}\t{}\t{}\t{}",
+                            d.name,
+                            d.fstype,
+                            d.size,
+                            if d.mounted { "mounted" } else { "-" },
+                            d.mountpoint
+                                .as_ref()
+                                .map(|p| p.display().to_string())
+                                .unwrap_or_default()
+                        );
+                    }
+                    ExitCode::SUCCESS
                 }
+                Err(e) => fail(e),
             }
-            Some("list") => {
-                for it in store.mounts() {
-                    println!("{}\t{}\t{}\t{}", it.id, it.name, it.kind, it.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "event" => match rest.first().map(String::as_str) {
-            Some("add") => {
-                let (id, subject) = match (rest.get(1), rest.get(2)) {
-                    (Some(i), Some(s)) => (i.clone(), s.clone()),
-                    _ => usage(),
-                };
-                let detail = rest.get(3).cloned().unwrap_or_default();
-                let timestamp = match rest.get(4) {
-                    Some(t) => match t.parse::<u64>() {
-                        Ok(v) => v,
-                        Err(_) => return fail(format!("invalid timestamp: {t}")),
-                    },
-                    None => now(),
-                };
-                match store.add_event(Event {
-                    id,
-                    subject,
-                    detail,
-                    timestamp,
-                }) {
-                    Ok(()) => dirty = true,
-                    Err(e) => return fail(e),
-                }
-            }
-            Some("list") => {
-                for e in store.events() {
-                    println!("{}\t{}\t{}\t{}", e.id, e.subject, e.timestamp, e.detail);
-                }
-            }
-            _ => usage(),
-        },
-        "stats" => {
-            println!("mounts: {}", store.mount_count());
-            println!("events: {}", store.event_count());
         }
+        "mount" => match rest.first() {
+            Some(dev) => match mgr.mount(dev) {
+                Ok(mp) => {
+                    println!("mounted at {}", mp.display());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "unmount" => match rest.first() {
+            Some(t) => match mgr.unmount(t) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "usage" => match rest.first() {
+            Some(mp) => match mgr.usage(mp) {
+                Ok(u) => {
+                    println!("target: {}", u.target);
+                    println!("avail: {} bytes", u.avail_bytes);
+                    println!("used: {}%", u.use_percent);
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "info" => match rest.first() {
+            Some(dev) => match mgr.info(dev) {
+                Ok(t) => {
+                    print!("{t}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
+        "smart-update" => match rest.first() {
+            Some(dev) => match mgr.smart_update(dev) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => fail(e),
+            },
+            None => usage(),
+        },
         _ => usage(),
     }
-
-    if dirty {
-        if let Err(e) = store.save_to(&path) {
-            return fail(format!("cannot save {}: {e}", path.display()));
-        }
-    }
-    ExitCode::SUCCESS
 }
