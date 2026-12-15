@@ -21,9 +21,7 @@ fn fail(msg: impl std::fmt::Display) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn usage() -> ! {
-    eprintln!(
-        "usage: sigmaos-mountd <command>\n\
+const USAGE: &str = "usage: sigmaos-mountd <command>\n\
          \n\
          commands:\n\
          \x20 devices | mountable | mounted\n\
@@ -31,15 +29,22 @@ fn usage() -> ! {
          \x20 unmount <dev|mountpoint>\n\
          \x20 usage <mountpoint>\n\
          \x20 info <dev>\n\
-         \x20 smart-update <dev>"
-    );
+         \x20 smart-update <dev>";
+
+fn usage() -> ! {
+    eprintln!("{USAGE}");
     std::process::exit(2);
+}
+
+fn help() -> ! {
+    println!("{USAGE}");
+    std::process::exit(0);
 }
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        usage();
+        help();
     }
     let mgr = MountManager::new();
     let Some(cmd) = args.first().map(String::as_str) else {
