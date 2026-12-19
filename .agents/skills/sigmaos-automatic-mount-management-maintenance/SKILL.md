@@ -1,6 +1,6 @@
 ---
 name: sigmaos-automatic-mount-management-maintenance
-description: Maintain SigmaOS-automatic-mount-management (system): Automatic Mount Management
+description: "Maintain SigmaOS-automatic-mount-management (system): Automatic Mount Management"
 ---
 
 # SigmaOS-automatic-mount-management Maintenance & Parity Skill
