@@ -7,7 +7,7 @@ description = "Automatic Mount Management"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["sigmaos-automatic-mount-management"]
 depends_on = []
 
 [maturity]
