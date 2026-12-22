@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** Automatic Mount Management
+- **Description:** Block-device mount automation via `udisksctl` and `lsblk`.
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-automatic-mount-management` · Version `0.1.0` · Kind `filesystem` · Category `Filesystem`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No

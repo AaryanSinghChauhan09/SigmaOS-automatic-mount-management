@@ -1,6 +1,6 @@
 # SigmaOS-automatic-mount-management
 
-- **Description:** Automatic Mount Management
+- **Description:** Block-device mount automation via `udisksctl` and `lsblk`.
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~498 non-empty LOC
 - **Tests:** `tests/` present

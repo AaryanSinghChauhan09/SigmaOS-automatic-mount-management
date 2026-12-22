@@ -1,10 +1,10 @@
 # SigmaOS-automatic-mount-management
 
-Automatic Mount Management
+Block-device mount automation via `udisksctl` and `lsblk`.
 
 ## Overview
 
-`SigmaOS-automatic-mount-management` — Automatic Mount Management. It follows the fleet-wide
+`SigmaOS-automatic-mount-management` — Block-device mount automation via `udisksctl` and `lsblk`.. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 

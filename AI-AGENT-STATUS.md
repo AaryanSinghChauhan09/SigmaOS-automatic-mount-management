@@ -7,7 +7,7 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 ## Current working status
 
 - **Component:** SigmaOS-automatic-mount-management
-- **Description:** Automatic Mount Management
+- **Description:** Block-device mount automation via `udisksctl` and `lsblk`.
 - **Implementation:** Rust — 3 source file(s), ~508 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 3

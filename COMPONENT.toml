@@ -3,7 +3,7 @@ name = "SigmaOS-automatic-mount-management"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "Automatic Mount Management"
+description = "Block-device mount automation via `udisksctl` and `lsblk`."
 upstream = []
 
 [contract]

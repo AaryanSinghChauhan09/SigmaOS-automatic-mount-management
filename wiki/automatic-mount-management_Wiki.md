@@ -1,6 +1,6 @@
 # SigmaOS-automatic-mount-management Component Wiki
 
-Automatic Mount Management
+Block-device mount automation via `udisksctl` and `lsblk`.
 
 ## Component contract
 
