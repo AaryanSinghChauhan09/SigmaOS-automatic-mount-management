@@ -4,7 +4,7 @@ Automatic Mount Management
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `sigmaos-automatic-mount-management`
 - **Maturity:** Implemented
 - **Language:** rust
 
